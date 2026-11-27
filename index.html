@@ -2159,14 +2159,14 @@
           </div>
           <div class="f-campo f-campo--azul">
             <label for="limites-maximo">Máximo</label>
-            <input type="number" step="0.001" min="0" id="limites-maximo" class="entrada" required>
+            <input type="number" step="0.001" min="0" id="limites-maximo" class="entrada" required oninput="atualizarMinimoModalLimites()">
           </div>
         </div>
 
         <div class="f-grade">
           <div class="f-campo">
             <label for="limites-regra">Regra do mínimo</label>
-            <select id="limites-regra" class="entrada">
+            <select id="limites-regra" class="entrada" onchange="atualizarMinimoModalLimites()">
               <option value="PERCENTUAL">Percentual (30%)</option>
               <option value="FIXA">Fixa (manual)</option>
             </select>
@@ -2968,7 +2968,8 @@
         materiais = (estoqueData || []).map(row => {
           const saldo = Number(row.saldo_atual) || 0;
           const maximo = Number(row.estoque_maximo) || 0;
-          const minimo = Number(row.estoque_minimo) || 0;
+          const regraMin = row.tipo_regra_minimo || 'PERCENTUAL';
+          const minimo = calcularMinimoPorRegra(maximo, regraMin, Number(row.estoque_minimo) || 0);
           const previsao = Number(row.previsao_30d) || 0;
 
           // Regra de classificação do SIGMA
@@ -4612,6 +4613,28 @@
     // =========================================================================
     // 11.2. LIMITES DE ESTOQUE (SÓ ADMINISTRADOR)
     // =========================================================================
+    function calcularMinimoPorRegra(maximo, regra, minimoManual = 0) {
+      const maxVal = Number(maximo) || 0;
+      if (regra === 'PERCENTUAL') {
+        return maxVal > 0 ? Math.ceil(maxVal * 0.30) : 0;
+      }
+      return Number(minimoManual) || 0;
+    }
+
+    function atualizarMinimoModalLimites() {
+      const regra = document.getElementById('limites-regra')?.value || 'PERCENTUAL';
+      const maximo = parseFloat(document.getElementById('limites-maximo')?.value) || 0;
+      const inpMin = document.getElementById('limites-minimo');
+      if (!inpMin) return;
+
+      if (regra === 'PERCENTUAL') {
+        inpMin.value = calcularMinimoPorRegra(maximo, 'PERCENTUAL');
+        inpMin.readOnly = true;
+      } else {
+        inpMin.readOnly = false;
+      }
+    }
+
     function abrirModalEditarLimites(estoqueId) {
       if (!perfilUsuario || perfilUsuario.role !== 'ADMIN') {
         showToast('Apenas o administrador edita materiais.', 'error');
@@ -4621,14 +4644,16 @@
       const item = materiais.find(m => m.estoqueId === estoqueId);
       if (!item) return;
 
+      const regra = item.tipoRegraMinimo || 'PERCENTUAL';
       document.getElementById('limites-estoque-id').value = item.estoqueId;
       document.getElementById('limites-descricao-item').textContent = `${item.codigoAqua} · ${item.descricao}`;
       document.getElementById('limites-info-polo').textContent = `${item.poloNome} · ${item.unidade} · ${item.grupo}`;
       document.getElementById('limites-previsao').value = item.previsao30d;
-      document.getElementById('limites-minimo').value = item.estoqueMinimo;
       document.getElementById('limites-maximo').value = item.estoqueMaximo;
-      document.getElementById('limites-regra').value = item.tipoRegraMinimo || 'FIXA';
+      document.getElementById('limites-regra').value = regra;
+      document.getElementById('limites-minimo').value = calcularMinimoPorRegra(item.estoqueMaximo, regra, item.estoqueMinimo);
       document.getElementById('limites-saldo-atual').value = item.saldoAtual;
+      atualizarMinimoModalLimites();
 
       openModal('modal-editar-limites');
     }
@@ -4639,9 +4664,10 @@
 
       const estoqueId = document.getElementById('limites-estoque-id').value;
       const previsao = parseFloat(document.getElementById('limites-previsao').value) || 0;
-      const minimo = parseFloat(document.getElementById('limites-minimo').value) || 0;
       const maximo = parseFloat(document.getElementById('limites-maximo').value) || 0;
       const regra = document.getElementById('limites-regra').value;
+      const minimoInformado = parseFloat(document.getElementById('limites-minimo').value) || 0;
+      const minimo = calcularMinimoPorRegra(maximo, regra, minimoInformado);
       const saldoAtual = parseInt(document.getElementById('limites-saldo-atual').value, 10) || 0;
       const btn = document.getElementById('btn-salvar-limites');
 
