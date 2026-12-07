@@ -1496,6 +1496,13 @@
     .graf__indicador dt { display: flex; align-items: center; gap: 6px; }
     .graf__vazio { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 95%; padding: 6px 10px; border-radius: 8px; background: #fff; color: var(--texto-2); text-align: center; pointer-events: none; }
     #modal-entrada-material .entrada-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .7fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+    .entrada-modos { display: flex; gap: 6px; margin-bottom: 14px; padding: 4px; border-radius: 11px; background: #e8eef6; }
+    .entrada-modo-btn { flex: 1; height: 34px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--texto-2); transition: .2s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .entrada-modo-btn .lucide { width: 14px; height: 14px; }
+    .entrada-modo-btn.ativo { background: #fff; color: var(--navy); box-shadow: 0 2px 6px rgba(16,36,73,.12); }
+    .entrada-tag-novo { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 5px; background: var(--pale); color: var(--azul); font-size: 10.5px; font-weight: 700; }
+    .entrada-lote-ajuda { font-size: 12px; color: var(--texto-2); margin-bottom: 8px; line-height: 1.45; }
+    .entrada-lote-ajuda code { background: #e8eef6; padding: 1px 5px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--navy); }
     #modal-entrada-material input[readonly] { background: #edf2f8; color: var(--texto-2); }
     @media (max-width: 640px) {
       #modal-entrada-material .entrada-add { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2062,40 +2069,126 @@
 
       <form onsubmit="confirmarEntradaMaterial(event)" class="modal__corpo">
         <div class="bloco">
-          <div class="f-grade">
-            <div class="f-campo">
-              <label for="entrada-polo">Polo de destino</label>
-              <select id="entrada-polo" class="entrada" onchange="atualizarSelectMateriaisEntrada()">
-                <option value="Carpina">Carpina</option>
-                <option value="Goiana">Goiana</option>
-                <option value="Olinda">Olinda</option>
-                <option value="Paulista">Paulista</option>
-              </select>
+          <div class="f-campo" style="margin-bottom: 12px;">
+            <label for="entrada-polo">Polo de destino</label>
+            <select id="entrada-polo" class="entrada" onchange="atualizarSelectMateriaisEntrada()">
+              <option value="Carpina">Carpina</option>
+              <option value="Goiana">Goiana</option>
+              <option value="Olinda">Olinda</option>
+              <option value="Paulista">Paulista</option>
+            </select>
+          </div>
+
+          <div class="entrada-modos" role="tablist" aria-label="Modo de inclusão">
+            <button type="button" class="entrada-modo-btn ativo" data-modo="catalogo" onclick="alternarModoEntrada('catalogo')">
+              <i data-lucide="search"></i> Do catálogo
+            </button>
+            <button type="button" class="entrada-modo-btn" data-modo="novo" onclick="alternarModoEntrada('novo')">
+              <i data-lucide="file-plus-2"></i> Novo material
+            </button>
+            <button type="button" class="entrada-modo-btn" data-modo="lote" onclick="alternarModoEntrada('lote')">
+              <i data-lucide="clipboard-paste"></i> Colar do Excel
+            </button>
+          </div>
+
+          <!-- MODO 1: DO CATÁLOGO -->
+          <div id="entrada-painel-catalogo">
+            <div class="f-grade">
+              <div class="f-campo f-span-2">
+                <label for="entrada-busca-sku">Filtrar material</label>
+                <input type="text" id="entrada-busca-sku" class="entrada" oninput="atualizarSelectMateriaisEntrada()" placeholder="Código AQUA ou descrição">
+              </div>
+              <div class="f-campo f-span-2">
+                <label for="entrada-estoque-id">Material</label>
+                <select id="entrada-estoque-id" class="entrada" onchange="mostrarResumoItemEntrada()"></select>
+              </div>
             </div>
-            <div class="f-campo">
-              <label for="entrada-busca-sku">Filtrar material</label>
-              <input type="text" id="entrada-busca-sku" class="entrada" oninput="atualizarSelectMateriaisEntrada()" placeholder="Código ou nome">
-            </div>
-            <div class="f-campo f-span-2">
-              <label for="entrada-estoque-id">Material</label>
-              <select id="entrada-estoque-id" class="entrada" onchange="mostrarResumoItemEntrada()"></select>
+            <div class="entrada-add">
+              <div class="f-campo">
+                <label for="entrada-codigo">Código AQUA</label>
+                <input id="entrada-codigo" class="entrada" readonly>
+              </div>
+              <div class="f-campo">
+                <label for="entrada-unidade">Und.</label>
+                <input id="entrada-unidade" class="entrada" readonly>
+              </div>
+              <div class="f-campo f-campo--azul">
+                <label for="entrada-quantidade">Quantidade</label>
+                <input type="number" id="entrada-quantidade" class="entrada" min="0" step="any" placeholder="Ex.: 50"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();adicionarItemEntrada()}">
+              </div>
+              <button type="button" class="btn btn--contorno" onclick="adicionarItemEntrada()"><i data-lucide="plus"></i> Adicionar</button>
             </div>
           </div>
-          <div class="entrada-add">
-            <div class="f-campo">
-              <label for="entrada-codigo">Código</label>
-              <input id="entrada-codigo" class="entrada" readonly>
+
+          <!-- MODO 2: NOVO MATERIAL (CÓDIGO AQUA OBRIGATÓRIO) -->
+          <div id="entrada-painel-novo" class="hidden">
+            <div class="f-grade">
+              <div class="f-campo">
+                <label for="novo-mat-codigo">Código AQUA (obrigatório) *</label>
+                <input type="text" id="novo-mat-codigo" class="entrada" placeholder="Ex.: 9804501">
+              </div>
+              <div class="f-campo">
+                <label for="novo-mat-unidade">Unidade *</label>
+                <select id="novo-mat-unidade" class="entrada">
+                  <option value="PEÇ">PEÇ</option>
+                  <option value="UN">UN</option>
+                  <option value="M">M</option>
+                  <option value="BR">BR</option>
+                  <option value="KG">KG</option>
+                  <option value="L">L</option>
+                  <option value="CX">CX</option>
+                  <option value="RL">RL</option>
+                </select>
+              </div>
+              <div class="f-campo f-span-2">
+                <label for="novo-mat-descricao">Descrição do material *</label>
+                <input type="text" id="novo-mat-descricao" class="entrada" placeholder="Ex.: TUBO PVC DEFOFO DN 150MM">
+              </div>
+              <div class="f-campo">
+                <label for="novo-mat-grupo">Grupo / Família</label>
+                <input type="text" id="novo-mat-grupo" class="entrada" value="Geral" placeholder="Ex.: Tubos e Conexões">
+              </div>
+              <div class="f-campo f-campo--azul">
+                <label for="novo-mat-qtd">Quantidade de entrada *</label>
+                <input type="number" id="novo-mat-qtd" class="entrada" min="0" step="any" placeholder="Ex.: 20">
+              </div>
+              <div class="f-campo">
+                <label for="novo-mat-maximo">Estoque Máximo</label>
+                <input type="number" id="novo-mat-maximo" class="entrada" min="0" step="any" value="0" oninput="atualizarPreviewMinimoNovoMaterial()">
+              </div>
+              <div class="f-campo">
+                <label for="novo-mat-regra">Regra do mínimo</label>
+                <select id="novo-mat-regra" class="entrada" onchange="atualizarPreviewMinimoNovoMaterial()">
+                  <option value="PERCENTUAL">Percentual (30% ↑)</option>
+                  <option value="FIXA">Fixa (manual)</option>
+                </select>
+              </div>
+              <div class="f-campo f-campo--critico">
+                <label for="novo-mat-minimo">Estoque Mínimo</label>
+                <input type="number" id="novo-mat-minimo" class="entrada" min="0" step="any" value="0" readonly>
+              </div>
+              <div class="f-campo" style="display:flex; align-items:flex-end;">
+                <button type="button" class="btn btn--contorno" style="width:100%;" onclick="adicionarNovoMaterialEntrada()">
+                  <i data-lucide="plus"></i> Incluir na entrada
+                </button>
+              </div>
             </div>
-            <div class="f-campo">
-              <label for="entrada-unidade">Und.</label>
-              <input id="entrada-unidade" class="entrada" readonly>
+          </div>
+
+          <!-- MODO 3: COLAR EM LOTE DO EXCEL -->
+          <div id="entrada-painel-lote" class="hidden">
+            <p class="entrada-lote-ajuda">
+              Copie as colunas do Excel e cole abaixo (separadas por TAB ou <code>;</code>).<br>
+              • <strong>Item já cadastrado:</strong> <code>Código AQUA</code> | <code>Quantidade</code><br>
+              • <strong>Item novo do zero:</strong> <code>Código AQUA</code> | <code>Quantidade</code> | <code>Descrição</code> | <code>Unidade</code> | <code>Máximo (opcional)</code>
+            </p>
+            <textarea id="entrada-lote-texto" class="entrada" rows="4" placeholder="9801315&#9;15&#10;9809999&#9;10&#9;REGISTRO GAVETA DN50&#9;PEÇ&#9;20"></textarea>
+            <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+              <button type="button" class="btn btn--contorno" onclick="processarLoteEntrada()">
+                <i data-lucide="list-plus"></i> Processar e adicionar linhas
+              </button>
             </div>
-            <div class="f-campo f-campo--azul">
-              <label for="entrada-quantidade">Quantidade</label>
-              <input type="number" id="entrada-quantidade" class="entrada" min="0" step="any" placeholder="Ex.: 50"
-                     onkeydown="if(event.key==='Enter'){event.preventDefault();adicionarItemEntrada()}">
-            </div>
-            <button type="button" class="btn btn--contorno" onclick="adicionarItemEntrada()"><i data-lucide="plus"></i> Adicionar à entrada</button>
           </div>
         </div>
 
@@ -2106,15 +2199,9 @@
           <div id="entrada-lista" class="checkout-lista"></div>
         </div>
 
-        <div class="f-grade">
-          <div class="f-campo">
-            <label for="entrada-data">Data de Recebimento</label>
-            <input type="date" id="entrada-data" class="entrada" required>
-          </div>
-          <div class="f-campo">
-            <label for="entrada-reserva">Número da reserva</label>
-            <input type="text" id="entrada-reserva" class="entrada" required>
-          </div>
+        <div class="f-campo">
+          <label for="entrada-data">Data de Recebimento</label>
+          <input type="date" id="entrada-data" class="entrada" required>
         </div>
 
         <div class="modal__rodape">
@@ -3494,7 +3581,7 @@
 
       const referencia = h.motivo_os || '';
       const retirada = referencia.match(/^O\.S\. (.+?) - ([\s\S]*)$/);
-      const recebimento = referencia.match(/(?:^| · )(?:Recebimento|Entrega): ([^·]+) · Reserva: ([\s\S]+)$/);
+      const recebimento = referencia.match(/(?:^| · )(?:Recebimento|Entrega): ([^·]+)(?: · Reserva: ([\s\S]+))?$/);
       const campo = (rot, val, largo = false) => `<div class="det__campo ${largo ? 'det__campo--largo' : ''}"><span>${rot}</span><strong>${val || '–'}</strong></div>`;
       document.getElementById('detalhe-mov-corpo').innerHTML = `
         <div class="det__material">
@@ -3514,7 +3601,7 @@
           ${campo('Situação após a movimentação', h.situacao_resultante ? esc(ROTULO_SIT(h.situacao_resultante)) : '')}
           ${saida ? campo('Justificativa', esc(retirada?.[2] ?? referencia), !retirada) : ''}
           ${saida && retirada ? campo('Ordem de Serviço', esc(retirada[1])) : ''}
-          ${!saida && recebimento ? campo('Data de Recebimento', esc(recebimento[1].trim())) + campo('Número da reserva', esc(recebimento[2])) : ''}
+          ${!saida && recebimento ? campo('Data de Recebimento', esc(recebimento[1].trim()), !recebimento[2]) + (recebimento[2] ? campo('Número da reserva', esc(recebimento[2])) : '') : ''}
           ${!saida && !recebimento && referencia ? campo('Referência do registro', esc(referencia), true) : ''}
         </div>`;
       openModal('modal-detalhe-mov');
@@ -4407,9 +4494,35 @@
     }
 
     // =========================================================================
-    // 11.1. ENTRADA DE MATERIAIS (ADMIN / VALIDADOR) — vários materiais por vez
+    // 11.1. ENTRADA DE MATERIAIS (ADMIN / VALIDADOR) — catálogo, novo SKU ou lote
     // =========================================================================
     let entradaItens = [];
+    let modoEntradaAtual = 'catalogo';
+
+    function alternarModoEntrada(modo) {
+      modoEntradaAtual = modo;
+      document.querySelectorAll('#modal-entrada-material .entrada-modo-btn').forEach(b => {
+        b.classList.toggle('ativo', b.dataset.modo === modo);
+      });
+      document.getElementById('entrada-painel-catalogo')?.classList.toggle('hidden', modo !== 'catalogo');
+      document.getElementById('entrada-painel-novo')?.classList.toggle('hidden', modo !== 'novo');
+      document.getElementById('entrada-painel-lote')?.classList.toggle('hidden', modo !== 'lote');
+      if (modo === 'novo') atualizarPreviewMinimoNovoMaterial();
+      lucide.createIcons();
+    }
+
+    function atualizarPreviewMinimoNovoMaterial() {
+      const maximo = parseFloat(document.getElementById('novo-mat-maximo')?.value) || 0;
+      const regra = document.getElementById('novo-mat-regra')?.value || 'PERCENTUAL';
+      const inpMin = document.getElementById('novo-mat-minimo');
+      if (!inpMin) return;
+      if (regra === 'PERCENTUAL') {
+        inpMin.value = calcularMinimoPorRegra(maximo, 'PERCENTUAL');
+        inpMin.readOnly = true;
+      } else {
+        inpMin.readOnly = false;
+      }
+    }
 
     function abrirModalEntradaMaterial(estoqueIdPreSelecionado = null) {
       if (!perfilUsuario || (perfilUsuario.role !== 'ADMIN' && perfilUsuario.role !== 'VALIDADOR')) {
@@ -4418,13 +4531,23 @@
       }
 
       entradaItens = [];
+      alternarModoEntrada('catalogo');
       const hoje = new Date();
       const isoLocal = new Date(hoje.getTime() - hoje.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       document.getElementById('entrada-data').value = isoLocal;
-      document.getElementById('entrada-reserva').value = '';
       const selPolo = document.getElementById('entrada-polo');
       document.getElementById('entrada-busca-sku').value = '';
       document.getElementById('entrada-quantidade').value = '';
+
+      // Limpa campos de novo material e lote
+      ['novo-mat-codigo', 'novo-mat-descricao', 'novo-mat-qtd', 'entrada-lote-texto'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      document.getElementById('novo-mat-grupo').value = 'Geral';
+      document.getElementById('novo-mat-maximo').value = '0';
+      document.getElementById('novo-mat-regra').value = 'PERCENTUAL';
+      atualizarPreviewMinimoNovoMaterial();
 
       const permitidos = polosPermitidosUsuario();
       selPolo.innerHTML = permitidos.map(p => `<option value="${p}">${p}</option>`).join('');
@@ -4470,15 +4593,174 @@
       if (!item) { showToast('Selecione um material.', 'error'); return false; }
       if (quantidade <= 0) { showToast('Informe a quantidade que chegou.', 'error'); inpQtd.focus(); return false; }
 
-      const existente = entradaItens.find(e => e.estoqueId === estoqueId);
+      const existente = entradaItens.find(e => e.estoqueId === estoqueId && !e.isNovoMaterial);
       if (existente) existente.quantidade += quantidade;
-      else entradaItens.push({ ...item, quantidade });
+      else entradaItens.push({ ...item, quantidade, isNovoMaterial: false });
 
       inpQtd.value = '';
       renderListaEntrada();
       document.getElementById('entrada-busca-sku').focus();
       document.getElementById('entrada-busca-sku').select();
       return true;
+    }
+
+    function adicionarNovoMaterialEntrada() {
+      const poloNome = document.getElementById('entrada-polo')?.value || polosPermitidosUsuario()[0];
+      const poloObj = polosDb.find(p => p.nome === poloNome);
+      const codigoAqua = (document.getElementById('novo-mat-codigo')?.value || '').trim().toUpperCase();
+      const descricao = (document.getElementById('novo-mat-descricao')?.value || '').trim().toUpperCase();
+      const unidade = (document.getElementById('novo-mat-unidade')?.value || 'PEÇ').trim().toUpperCase();
+      const grupo = (document.getElementById('novo-mat-grupo')?.value || 'Geral').trim() || 'Geral';
+      const quantidade = Number(String(document.getElementById('novo-mat-qtd')?.value || '').replace(',', '.')) || 0;
+      const maximo = Number(String(document.getElementById('novo-mat-maximo')?.value || '0').replace(',', '.')) || 0;
+      const regra = document.getElementById('novo-mat-regra')?.value || 'PERCENTUAL';
+      const minimoManual = Number(String(document.getElementById('novo-mat-minimo')?.value || '0').replace(',', '.')) || 0;
+      const minimo = calcularMinimoPorRegra(maximo, regra, minimoManual);
+
+      if (!codigoAqua) {
+        showToast('O Código AQUA é obrigatório para cadastrar um item.', 'error');
+        document.getElementById('novo-mat-codigo')?.focus();
+        return false;
+      }
+      if (!descricao) {
+        showToast('Informe a descrição do material.', 'error');
+        document.getElementById('novo-mat-descricao')?.focus();
+        return false;
+      }
+      if (quantidade <= 0) {
+        showToast('Informe a quantidade de entrada maior que zero.', 'error');
+        document.getElementById('novo-mat-qtd')?.focus();
+        return false;
+      }
+
+      // Verifica se o código já existe no polo selecionado
+      const existentePolo = materiais.find(m => m.poloNome === poloNome && m.codigoAqua.toUpperCase() === codigoAqua);
+      if (existentePolo) {
+        const naLista = entradaItens.find(e => e.estoqueId === existentePolo.estoqueId && !e.isNovoMaterial);
+        if (naLista) naLista.quantidade += quantidade;
+        else entradaItens.push({ ...existentePolo, quantidade, isNovoMaterial: false });
+        showToast(`Código ${codigoAqua} já existia em ${poloNome}; adicionado como entrada normal.`, 'info');
+      } else {
+        const chaveNova = `NOVO-${poloNome}-${codigoAqua}`;
+        const naListaNovo = entradaItens.find(e => e.estoqueId === chaveNova);
+        if (naListaNovo) {
+          naListaNovo.quantidade += quantidade;
+        } else {
+          entradaItens.push({
+            estoqueId: chaveNova,
+            poloId: poloObj?.id || null,
+            poloNome,
+            materialId: null,
+            codigoAqua,
+            descricao,
+            unidade,
+            grupo,
+            previsao30d: maximo,
+            tipoRegraMinimo: regra,
+            estoqueMinimo: minimo,
+            estoqueMaximo: maximo,
+            saldoInicial: 0,
+            saldoAtual: 0,
+            quantidade,
+            isNovoMaterial: true
+          });
+        }
+      }
+
+      document.getElementById('novo-mat-codigo').value = '';
+      document.getElementById('novo-mat-descricao').value = '';
+      document.getElementById('novo-mat-qtd').value = '';
+      document.getElementById('novo-mat-maximo').value = '0';
+      atualizarPreviewMinimoNovoMaterial();
+      renderListaEntrada();
+      document.getElementById('novo-mat-codigo').focus();
+      return true;
+    }
+
+    function processarLoteEntrada() {
+      const texto = (document.getElementById('entrada-lote-texto')?.value || '').trim();
+      if (!texto) {
+        showToast('Cole as linhas da planilha antes de processar.', 'error');
+        return;
+      }
+
+      const poloNome = document.getElementById('entrada-polo')?.value || polosPermitidosUsuario()[0];
+      const poloObj = polosDb.find(p => p.nome === poloNome);
+      const linhas = texto.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      let adicionados = 0;
+      const ignoradas = [];
+
+      linhas.forEach((linha, idx) => {
+        const cols = (linha.includes('\t') ? linha.split('\t') : linha.split(';')).map(c => c.trim());
+        const codigoAqua = (cols[0] || '').toUpperCase();
+        const qtd = Number(String(cols[1] || '').replace(',', '.'));
+
+        // Ignora linha de cabeçalho se colada junto
+        if (idx === 0 && (codigoAqua.includes('CÓDIGO') || codigoAqua.includes('CODIGO') || isNaN(qtd))) {
+          return;
+        }
+        if (!codigoAqua || isNaN(qtd) || qtd <= 0) {
+          ignoradas.push(`Linha ${idx + 1}`);
+          return;
+        }
+
+        const existentePolo = materiais.find(m => m.poloNome === poloNome && m.codigoAqua.toUpperCase() === codigoAqua);
+        if (existentePolo) {
+          const naLista = entradaItens.find(e => e.estoqueId === existentePolo.estoqueId && !e.isNovoMaterial);
+          if (naLista) naLista.quantidade += qtd;
+          else entradaItens.push({ ...existentePolo, quantidade: qtd, isNovoMaterial: false });
+          adicionados++;
+          return;
+        }
+
+        // Busca se já existe em outro polo para reaproveitar descrição/unidade
+        const existenteCatalogo = materiais.find(m => m.codigoAqua.toUpperCase() === codigoAqua);
+        const descricao = (cols[2] || existenteCatalogo?.descricao || '').toUpperCase();
+        const unidade = (cols[3] || existenteCatalogo?.unidade || 'PEÇ').toUpperCase();
+        const maximo = Number(String(cols[4] || '0').replace(',', '.')) || 0;
+        const minimo = calcularMinimoPorRegra(maximo, 'PERCENTUAL', 0);
+
+        if (!descricao) {
+          ignoradas.push(`Linha ${idx + 1} (${codigoAqua} novo sem descrição)`);
+          return;
+        }
+
+        const chaveNova = `NOVO-${poloNome}-${codigoAqua}`;
+        const naListaNovo = entradaItens.find(e => e.estoqueId === chaveNova);
+        if (naListaNovo) {
+          naListaNovo.quantidade += qtd;
+        } else {
+          entradaItens.push({
+            estoqueId: chaveNova,
+            poloId: poloObj?.id || null,
+            poloNome,
+            materialId: null,
+            codigoAqua,
+            descricao,
+            unidade,
+            grupo: existenteCatalogo?.grupo || 'Geral',
+            previsao30d: maximo,
+            tipoRegraMinimo: 'PERCENTUAL',
+            estoqueMinimo: minimo,
+            estoqueMaximo: maximo,
+            saldoInicial: 0,
+            saldoAtual: 0,
+            quantidade: qtd,
+            isNovoMaterial: true
+          });
+        }
+        adicionados++;
+      });
+
+      renderListaEntrada();
+      if (adicionados > 0) {
+        document.getElementById('entrada-lote-texto').value = '';
+        showToast(`${adicionados} ${adicionados === 1 ? 'item adicionado' : 'itens adicionados'} à lista de entrada.`, 'success');
+      }
+      if (ignoradas.length > 0) {
+        showToast(`Linhas ignoradas (verifique código, quantidade ou descrição): ${ignoradas.slice(0, 4).join(', ')}`, 'error');
+      }
     }
 
     function renderListaEntrada() {
@@ -4491,8 +4773,8 @@
       box.innerHTML = entradaItens.map((e, idx) => `
         <div class="checkout-item" style="--i:${idx}">
           <div class="checkout-item__txt">
-            <strong>${esc(e.descricao)}</strong>
-            <small><span class="mono">${esc(e.codigoAqua)}</span> · ${esc(e.poloNome)}</small>
+            <strong>${esc(e.descricao)}${e.isNovoMaterial ? '<span class="entrada-tag-novo">Novo SKU</span>' : ''}</strong>
+            <small><span class="mono">${esc(e.codigoAqua)}</span> · ${esc(e.poloNome)}${e.isNovoMaterial ? ` · Máx: ${fmt(e.estoqueMaximo)} / Mín: ${fmt(e.estoqueMinimo)}` : ''}</small>
           </div>
           <div class="checkout-item__qtd">
             <span class="entrada-mais">+</span>
@@ -4516,8 +4798,27 @@
       renderListaEntrada();
     }
 
-    // Grava uma entrada: tenta pela função do banco; se não existir, grava direto nas tabelas
+    // Grava uma entrada (existente ou novo SKU com Código AQUA obrigatório)
     async function registrarEntradaItem(item, quantidade, origem, motivo, transacaoCod) {
+      if (item.isNovoMaterial) {
+        const { error: rpcNovoErr } = await supabaseClient.rpc('cadastrar_e_dar_entrada_material', {
+          p_polo_id: item.poloId,
+          p_codigo_aqua: item.codigoAqua,
+          p_descricao: item.descricao,
+          p_unidade: item.unidade,
+          p_grupo: item.grupo || 'Geral',
+          p_quantidade: quantidade,
+          p_estoque_maximo: item.estoqueMaximo || 0,
+          p_tipo_regra_minimo: item.tipoRegraMinimo || 'PERCENTUAL',
+          p_estoque_minimo: item.estoqueMinimo || 0,
+          p_transacao_codigo: transacaoCod,
+          p_origem_fornecedor: `${origem} -> Polo ${item.poloNome}`,
+          p_motivo_nf: motivo
+        });
+        if (rpcNovoErr) throw rpcNovoErr;
+        return;
+      }
+
       const { error: rpcError } = await supabaseClient.rpc('processar_entrada_material', {
         p_polo_id: item.poloId,
         p_material_id: item.materialId,
@@ -4563,15 +4864,17 @@
 
     async function confirmarEntradaMaterial(e) {
       e.preventDefault();
-      // Se a pessoa preencheu um material e não clicou em "Adicionar", inclui assim mesmo
-      if (document.getElementById('entrada-quantidade').value && !adicionarItemEntrada()) return;
+      // Se preencheu no modo ativo e não clicou em Adicionar, inclui automaticamente
+      if (modoEntradaAtual === 'catalogo' && document.getElementById('entrada-quantidade')?.value) {
+        if (!adicionarItemEntrada()) return;
+      } else if (modoEntradaAtual === 'novo' && document.getElementById('novo-mat-codigo')?.value) {
+        if (!adicionarNovoMaterialEntrada()) return;
+      }
       if (!entradaItens.length) { showToast('Adicione pelo menos um material à entrada.', 'error'); return; }
 
-      const reserva = document.getElementById('entrada-reserva').value.trim();
-      if (!reserva) { showToast('Informe o número da reserva.', 'error'); return; }
       const entrega = document.getElementById('entrada-data').value.split('-').reverse().join('/');
       const origem = 'Recebimento';
-      const motivo = `Recebimento: ${entrega} · Reserva: ${reserva}`;
+      const motivo = `Recebimento: ${entrega}`;
       const btn = document.getElementById('btn-confirmar-entrada');
       const agora = new Date();
       const base = `ENT-${agora.getFullYear()}${String(agora.getMonth() + 1).padStart(2, '0')}${String(agora.getDate()).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
